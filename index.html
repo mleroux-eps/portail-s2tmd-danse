@@ -19,7 +19,9 @@ html,body{margin:0;padding:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.45}
 a{color:var(--brand)}
 button{font:inherit;cursor:pointer}
+:root{color-scheme:only light !important}  /* champs clairs même si Grist ou l'ordinateur est en thème sombre */
 input,select,textarea{font:inherit;color:inherit}
+:where(input:not([type=checkbox],[type=radio],[type=file]),select,textarea){background-color:#fff;border:1px solid #cfd4e0;border-radius:6px;padding:4px 6px}
 h1,h2,h3{margin:0 0 .4em;line-height:1.2}
 h2{font-size:1.35rem}
 h3{font-size:1.05rem}
