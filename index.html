@@ -1657,8 +1657,8 @@ function go(v, arg){ view=v; viewArg=arg??null; render(); window.scrollTo(0,0); 
 
 function topbar(title, extra=''){
   return `<div class="topbar"><h1>${esc(title)}</h1><div class="spacer"></div>${extra}
-    <span class="badge ${isEdit()?'edit':''}">${isEdit()?'✏️ Mode modification':isPart()?'👤 Mon espace':'👁️ Consultation'}</span></div>
-    ${isEdit()?`<div class="notice edit no-print" style="margin-bottom:18px">Mode modification : les changements sont enregistrés ${GRIST?'dans Grist et visibles par tous':SERVER?'sur le serveur et visibles immédiatement par tous':'dans ce navigateur. Utilisez <b>Paramètres › Exporter</b> pour transmettre les données'}.</div>`:''}`;
+    ${GRIST?'':`<span class="badge ${isEdit()?'edit':''}">${isEdit()?'✏️ Mode modification':isPart()?'👤 Mon espace':'👁️ Consultation'}</span>`}</div>
+    ${isEdit()&&!GRIST?`<div class="notice edit no-print" style="margin-bottom:18px">Mode modification : les changements sont enregistrés ${SERVER?'sur le serveur et visibles immédiatement par tous':'dans ce navigateur. Utilisez <b>Paramètres › Exporter</b> pour transmettre les données'}.</div>`:''}`;
 }
 
 /* =====================================================================
