@@ -302,7 +302,7 @@ const DEFAULT_DATA = {
       "heure": "",
       "modalite": "FileSender",
       "public": "Jurys",
-      "academies": "Nantes, Rennes, Normandie",
+      "academies": "Nantes, Rennes",
       "notes": "Session 2026 : 27 mars.",
       "cible": [
         "jury"
@@ -331,7 +331,7 @@ const DEFAULT_DATA = {
       "heure": "",
       "modalite": "",
       "public": "Jurys et enseignants",
-      "academies": "Nantes, Rennes, Normandie, Polynésie française",
+      "academies": "Nantes, Rennes",
       "notes": "Session 2026 : 15 mai.",
       "cible": [
         "jury",
@@ -346,7 +346,7 @@ const DEFAULT_DATA = {
       "heure": "",
       "modalite": "Cyclades",
       "public": "Jurys",
-      "academies": "Nantes, Rennes, Normandie, Polynésie française",
+      "academies": "Nantes, Rennes",
       "notes": "Session 2026 : vendredi 5 juin, 16h00.",
       "cible": [
         "jury"
@@ -614,7 +614,7 @@ const DEFAULT_DATA = {
       "id": "k9",
       "ordre": 9,
       "titre": "Composition des jurys",
-      "texte": "Pratique : un professeur titulaire du DE ou du CA de professeur de danse, un professeur compétent en formation musicale, un professeur compétent en sciences et connaissances sur le corps. Parmi eux, au moins un enseignant de l'Éducation nationale et un enseignant d'un établissement d'enseignement artistique classé ou reconnu par l'État.\nLes jurys sont croisés entre les pôles.\nÉcrit : un enseignant de l'Éducation nationale par académie."
+      "texte": "Pratique : un professeur titulaire du DE ou du CA de professeur de danse, un professeur compétent en formation musicale, un professeur compétent en sciences et connaissances sur le corps. Parmi eux, au moins un enseignant de l'Éducation nationale et un enseignant d'un établissement d'enseignement artistique classé ou reconnu par l'État.\nLes jurys tournent entre les sites de Nantes, Angers et Brest : un an dans un sens, l'année suivante dans l'autre.\nÉcrit : un enseignant de l'Éducation nationale par académie."
     },
     {
       "id": "k10",
@@ -736,6 +736,9 @@ const DEFAULT_DATA = {
 const ACAD = ['Nantes','Rennes','Normandie','Polynésie française','Poitiers','Orléans-Tours','Autre'];
 // Académies dont les copies sont corrigées en commun : [académie, champ du nombre de copies]
 const COPIES = [['Nantes','copiesNantes'],['Rennes','copiesRennes'],['Normandie','copiesNormandie'],['Polynésie française','copiesPolynesie']];
+// Académies qui participent à la rotation des jurys de la pratique
+const PRATIQUE_ACAD = ['Nantes','Rennes'];
+const horsRotation = e => !!e.academie && !PRATIQUE_ACAD.includes(e.academie) && !e.siteId;
 const COPIES_ACAD = COPIES.map(([a])=>a);
 const nomAcad = a => /^Polyn/.test(a) ? a : /^[AEIOUÉ]/.test(a) ? "Académie d'"+a : 'Académie de '+a;
 // Les trois jurés de l'épreuve pratique : [champ, intitulé, intitulé court]
@@ -1589,18 +1592,20 @@ function autoChecks(){
     if(!siteEtabs(s).length) manque.push('aucun lycée rattaché');
     if(manque.length) out.push(`Site de ${s.nom} : ${manque.join(', ')}.`);
   });
-  (data.etablissements||[]).forEach(e=>{
+  (data.etablissements||[]).filter(e=>!horsRotation(e)).forEach(e=>{
     const manque=[];
     if(!e.siteId || !siteById(e.siteId)) manque.push('site de passage');
     if(!e.referentId) manque.push('enseignant référent');
     if(e.candidats===''||e.candidats==null) manque.push('nombre de candidats');
     if(manque.length) out.push(`${e.nom} : ${manque.join(', ')} à compléter.`);
   });
+  data.correcteurs.forEach(c=>{ const p = person(c.personneId);
+    if(p && p.academie && p.academie===copiesDe(c)) out.push(`${pname(p)} corrige les copies de sa propre académie (${p.academie}).`); });
   data.evenements.filter(e=>!e.date).forEach(e=>out.push(`Date à fixer : ${e.titre}.`));
   data.sites.forEach(x=>{ const pl = planSite(x); if(pl.days.length && pl.overflow.length) out.push(`Site de ${x.nom} : ${pl.overflow.length} candidat(s) ne tiennent pas dans les dates et horaires prévus.`); });
   const ech = echeanceSynthese();
   if(ech && todayISO() >= addDays(ech,-21)){
-    const manq = (data.etablissements||[]).filter(e=>!e.synthese).map(e=>e.nom);
+    const manq = (data.etablissements||[]).filter(e=>!e.synthese && !horsRotation(e)).map(e=>e.nom);
     if(manq.length) out.push(`Fiche « connaissances sur le corps » non déposée (échéance ${fmtShort(ech)}) : ${manq.join(', ')}.`);
   }
   return out;
@@ -1888,7 +1893,7 @@ function etabTable(inline, list){
   const siteOpts = e => `<option value="">— À choisir —</option>`+data.sites.map(s=>`<option value="${esc(s.id)}" ${s.id===e.siteId?'selected':''}>${esc(s.nom)}</option>`).join('');
   return `<table><thead><tr><th>Lycée</th><th>Site de passage</th><th>Enseignant référent</th><th>Candidats</th><th>Documents du référent</th>${isEdit()&&!inline?'<th></th>':''}</tr></thead><tbody>
   ${(list || data.etablissements || []).map(e=>`<tr><td><b>${esc(e.nom)}</b> ${acadBadge(e.academie)}<div class="small muted">${esc(e.ville)}</div>${e.notes?`<div class="small muted">${esc(e.notes)}</div>`:''}</td>
-    <td>${ed?sel(e,'siteId',siteOpts(e)):(siteById(e.siteId)?esc(siteById(e.siteId).nom):'<span class="missing">à choisir</span>')}</td>
+    <td>${horsRotation(e)?'<span class="small muted">écrit seulement</span>':ed?sel(e,'siteId',siteOpts(e)):(siteById(e.siteId)?esc(siteById(e.siteId).nom):'<span class="missing">à choisir</span>')}</td>
     <td>${ed?sel(e,'referentId',personOpts(e.referentId)):(e.referentId?esc(pname(person(e.referentId))):'<span class="missing">à désigner</span>')}</td>
     <td>${edL(e) ? `<input type="number" min="0" style="width:70px" data-assign="etablissements|${e.id}|candidats" value="${esc(e.candidats)}" aria-label="Candidats"><div class="small muted" style="margin-top:4px">+ individuels <input type="number" min="0" style="width:56px" data-assign="etablissements|${e.id}|individuels" value="${esc(e.individuels)}" aria-label="Candidats individuels"></div>` : candTexte(e)}</td>
     <td>${docsHtml(e)}</td>
@@ -1941,6 +1946,24 @@ function vFiche(){
   </div>`;
 }
 
+// Copies corrigées par une personne à la session précédente (archives) : [{academie, lot}]
+function corrPrev(pid){ const a = lastArchive(); return a ? (a.correcteurs||[]).filter(c=>samePerson(c,pid)) : []; }
+function corrPrevTexte(l){ return l.map(c=>[c.academie ? 'copies de '+c.academie : '', c.lot].filter(Boolean).join(' – ')).join(' ; '); }
+function histoCorrecteurs(){
+  const a = lastArchive(); if(isPart() || !a) return '';
+  const trouve = c => data.personnes.find(p=>samePerson(c,p.id));
+  const lignes = (a.correcteurs||[]).map(c=>({p:trouve(c), nom:c.nom, prev:c}));
+  // correcteurs connus de l'annuaire qui n'ont pas eu de copies
+  data.personnes.filter(p=>/^correct/i.test(p.fonction||'') && !corrPrev(p.id).length).forEach(p=>lignes.push({p, nom:pname(p), prev:null}));
+  if(!lignes.length) return '';
+  return `<div class="section"><div class="section-head"><h2>Qui a corrigé quoi en ${esc(a.session)} ?</h2></div>
+  <table><thead><tr><th>Correcteur</th><th>Copies corrigées en ${esc(a.session)}</th><th>Session ${esc(data.session)}</th></tr></thead><tbody>
+  ${lignes.map(({p,nom,prev})=>{ const now = p ? data.correcteurs.filter(c=>c.personneId===p.id) : [];
+    return `<tr><td><b>${esc(p?pname(p):nom)}</b> ${p?acadBadge(p.academie):''}<div class="small muted">${p?esc([p.etab,p.ville].filter(Boolean).join(' – ')):''}</div></td>
+      <td>${prev ? `${acadBadge(prev.academie)} ${esc(prev.lot||'')}` : '<span class="muted">aucune copie</span>'}</td>
+      <td>${now.length ? now.map(c=>`${acadBadge(copiesDe(c))} ${esc(c.corrige||'')}`).join('<br>') : '<span class="missing">à attribuer</span>'}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
 function vEcrits(){
   const ei = data.ecritsInfo;
   const byAc = a => data.correcteurs.filter(c=>copiesDe(c)===a);
@@ -1958,6 +1981,7 @@ function vEcrits(){
   <div class="grid g2">${COPIES_ACAD.map(a=>`<div class="card"><h3>Copies de ${a} ${acadBadge(a)} <span class="small muted" style="font-weight:400">– correcteurs</span>${isEdit() && byAc(a).some(c=>etatOf(c,'personneId')==='prevu') ? `<button class="btn sm no-print" style="float:right" data-act="validcorr" data-acad="${a}">✓ Tout valider</button>` : ''}</h3>
     ${byAc(a).map(c=>`<div style="display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><div style="flex:1">${personBlock(c.personneId)} ${etatPill('correcteurs',c,'personneId')}<div class="small" style="margin-top:4px">📦 ${c.corrige ? esc(String(c.corrige).replace(/^\s*copies\s+de\s+(nantes|rennes|normandie|polynésie française)\s*[–—-]?\s*/i,'')) : '<span class="missing">lot à préciser</span>'}</div>${c.notes?`<div class="small muted">${esc(c.notes)}</div>`:''}</div>${editBtns('correcteurs',c.id)}</div>`).join('') || '<p class="missing">Aucun correcteur</p>'}
   </div>`).join('')}</div></div>
+  ${histoCorrecteurs()}
   <div class="section"><div class="section-head"><h2>Dates liées</h2><div class="spacer"></div>${isEdit()?`<button class="btn sm accent no-print" data-act="addecritdate">+ Ajouter une date</button>`:''}</div><div class="card">${ev.length ? ev.map(e=>evRow({date:e.date,type:e.type,titre:e.titre,sous:[e.heure,e.modalite].filter(Boolean).join(' · '),public:e.public,acad:e.academies,notes:e.notes,coll:'evenements',id:e.id,cible:e.cible,etat:etatOf(e,'date')})).join('') : '<p class="muted small">Aucune date pour le moment.</p>'}</div>
     <p class="small muted" style="margin-top:6px">Ces dates apparaissent aussi dans le calendrier. Elles sont visibles des correcteurs de l'écrit (et de tous si aucun public n'est coché).</p></div>`;
 }
@@ -2169,7 +2193,7 @@ function vAffectations(){
 
   <div class="section"><div class="section-head"><h2>Correction de l'écrit</h2><div class="spacer"></div>${addBtn('correcteurs','Ajouter un correcteur')}</div>
   <table><thead><tr><th>Copies de</th><th>Correcteur</th><th>Lot</th></tr></thead><tbody>
-  ${[...data.correcteurs].sort((a,b)=>copiesDe(a).localeCompare(copiesDe(b))).map(c=>`<tr><td>${acadBadge(copiesDe(c))}</td><td>${cell('correcteurs',c,'personneId',c.personneId&&personPrev(c.personneId).includes('correcteur écrit')?`<span class="prev">déjà correcteur en ${esc(last.session)}</span>`:'')}</td>
+  ${[...data.correcteurs].sort((a,b)=>copiesDe(a).localeCompare(copiesDe(b))).map(c=>`<tr><td>${acadBadge(copiesDe(c))}</td><td>${cell('correcteurs',c,'personneId',c.personneId&&corrPrev(c.personneId).length?`<span class="prev ${corrPrev(c.personneId).some(x=>x.academie===copiesDe(c))?'same':''}">${esc(last.session)} : ${esc(corrPrevTexte(corrPrev(c.personneId)))}</span>`:'')}</td>
     <td>${ed?`<input style="width:100%" data-assign="correcteurs|${c.id}|corrige" value="${esc(c.corrige)}">`:esc(c.corrige)}</td></tr>`).join('')}
   </tbody></table></div>
 
@@ -2197,7 +2221,50 @@ function vAffectations(){
 /* Rotation : teste toutes les répartitions des jurys actuels entre les sites et propose
    celle qui ne crée aucun conflit et change le plus de jurys de site. */
 function permutations(arr){ if(arr.length<=1) return [arr]; const out=[]; arr.forEach((x,i)=>permutations([...arr.slice(0,i),...arr.slice(i+1)]).forEach(p=>out.push([x,...p]))); return out; }
+// Site d'origine d'une équipe : celui de la majorité de ses membres
+function equipeOrigine(ids){
+  const n = {}; ids.map(personHomeSite).filter(Boolean).forEach(h=>{ n[h] = (n[h]||0)+1; });
+  return Object.keys(n).sort((a,b)=>n[b]-n[a])[0] || null;
+}
+/* Rotation alternée : un an dans un sens, l'année suivante dans l'autre.
+   Si le jury de B est allé à A à la session précédente, c'est cette fois le jury de A qui va à B. */
+function rotationInverse(){
+  const a = lastArchive(); if(!a) return null;
+  const sites = data.sites, prev = {}, equipes = {};
+  for(const s of sites){
+    const ps = prevSite(s), ids = ps ? (ps.jury||[]).map(r=>r.id).filter(Boolean) : [];
+    const h = ids.length===JURY.length ? equipeOrigine(ids) : null;
+    if(!h || h===s.id || equipes[h]) return null;
+    prev[s.id] = {origine:h, noms:(ps.jury||[]).map(r=>r.nom)}; equipes[h] = ids;
+  }
+  if(sites.length<2) return null;
+  // une équipe déjà saisie pour la session en cours remplace celle de la session précédente
+  const vues = {};
+  sites.forEach(s=>{ const ids = JURY_KEYS.map(k=>s[k]); if(ids.every(Boolean)){ const h = equipeOrigine(ids); if(h) vues[h] = ids; } });
+  Object.entries(vues).forEach(([h,ids])=>{ if(equipes[h]) equipes[h] = ids; });
+  if(sites.some(s=>!equipes[s.id])) return null;
+  const trial = sites.map(x=>{ const de = sites.find(s=>prev[s.id].origine===x.id); return {...x, ...Object.fromEntries(JURY_KEYS.map((k,i)=>[k, person(equipes[de.id][i]) ? equipes[de.id][i] : ''])), de:de.nom}; });
+  return {session:a.session, prev, trial};
+}
 function proposeRotation(){
+  const r = rotationInverse(); if(!r) return proposeRotationLibre();
+  const nomSite = id => (siteById(id)||{}).nom || '?', d = n => (/^[AEIOUÉ]/.test(n) ? "Jury d'" : 'Jury de ')+n;
+  const alertes = conflictsFor(r.trial);
+  document.getElementById('modal-root').innerHTML = `<div class="modal-bg" data-act="closemodal"><div class="modal">
+    <h2>Rotation proposée des jurys</h2>
+    <p class="small muted">Les jurys tournent dans le sens inverse de ${esc(r.session)}. Les noms sont ceux de la dernière équipe connue de chaque site : ils passent en « Prévu » et restent modifiables.</p>
+    <table><thead><tr><th>Site</th><th>${esc(r.session)}</th><th>${esc(data.session)}</th></tr></thead><tbody>
+    ${r.trial.map(t=>`<tr><td><b>${esc(t.nom)}</b></td><td class="small">${esc(d(nomSite(r.prev[t.id].origine)))}<div class="muted">${r.prev[t.id].noms.map(esc).join('<br>')}</div></td>
+      <td class="small"><b>${esc(d(t.de))}</b><div>${JURY_KEYS.map(k=>esc(pname(person(t[k])))||'?').join('<br>')}</div></td></tr>`).join('')}</tbody></table>
+    ${alertes.length?`<div class="notice warn" style="margin-top:12px"><b>À regarder :</b><ul style="margin:6px 0 0 18px;padding:0">${alertes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
+    <div class="modal-actions" style="margin-top:14px"><button class="btn" data-act="closemodal">Annuler</button><button class="btn primary" id="apply-rot">Appliquer</button></div></div></div>`;
+  document.getElementById('apply-rot').onclick = ()=>{
+    r.trial.forEach(t=>{ const x = siteById(t.id);
+      JURY_KEYS.forEach(k=>{ if(x[k]!==t[k]){ x[k]=t[k]; if(t[k]) setEtat(x,k,'prevu'); } }); x.juryOrigine=''; });
+    closeModal(); save(); render(); toast('Rotation appliquée – ajustez si besoin');
+  };
+}
+function proposeRotationLibre(){
   // En S2TMD, un jury est une équipe de trois : c'est l'équipe entière qui change de site.
   const sites = data.sites.filter(x=>x.debut && juryIds(x).length);
   if(sites.length<2 || sites.length>6){ alert('La rotation automatique fonctionne de 2 à 6 sites datés, avec un jury déjà affecté.'); return; }
@@ -2788,7 +2855,7 @@ function newSession(){
         organisateur:{id:x.organisateurId, nom:pname(person(x.organisateurId))},
         jury:juryIds(x).map(id=>({id, nom:pname(person(id))}))})),
       etablissements: data.etablissements.map(e=>({nom:e.nom, site:siteById(e.siteId)?.nom||'', referent:pname(person(e.referentId)), candidats:e.candidats, individuels:e.individuels})),
-      correcteurs: data.correcteurs.map(c=>({academie:c.academie, id:c.personneId, nom:pname(person(c.personneId)), lot:c.corrige})),
+      correcteurs: data.correcteurs.map(c=>({academie:copiesDe(c), id:c.personneId, nom:pname(person(c.personneId)), lot:c.corrige})),
       oraux: data.oraux.map(o=>({type:o.type, site:o.site, id:o.personneId, nom:pname(person(o.personneId))})),
       ecrits: Object.fromEntries(COPIES.map(([,k])=>[k,data.ecritsInfo[k]]))
     });
