@@ -166,7 +166,12 @@ main{min-width:0}
 .cand-tete h2{margin:0;font-size:1.5rem}
 .cand-champs{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;margin-bottom:22px}
 .cand-champs .large{grid-column:1/-1}
-.cand-duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cand-duo{display:grid;grid-template-columns:minmax(64px,1fr) 2.4fr;gap:12px}
+/* Fille / Garçon : deux boutons, un seul clic */
+.choix{display:flex;gap:6px}
+.choix button{flex:1;padding:8px 10px;border:1px solid #cfd4e0;border-radius:8px;background:#fff;color:var(--ink);font:inherit;white-space:nowrap}
+.choix button:hover{border-color:var(--brand)}
+.choix button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
 .cand-champ{display:block;min-width:0}
 .cand-champ>span{display:block;font-size:.82rem;color:var(--muted);margin-bottom:4px}
 .cand-champ input,.cand-champ select,.cand-champ textarea{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cfd4e0;border-radius:8px;font:inherit;background:#fff}
@@ -2386,6 +2391,20 @@ function proposeRotationLibre(){
   document.documentElement.addEventListener('mouseleave', cacher);
 })();
 const thBulle = (court,max,detail,cls='') => `<th class="${cls}" tabindex="0" data-bulle="${esc(detail)}"><span>${esc(court)}</span>${max?`<small>/${max}</small>`:''}</th>`;
+const btnsSexe = c => `<div class="choix" role="group" aria-label="Fille ou garçon">${[['F','Fille'],['G','Garçon']].map(([v,l])=>`<button type="button" data-sexe="${v}" data-cand="${esc(c.id)}" aria-pressed="${c.sexe===v}">${l}</button>`).join('')}</div>`;
+// Dès l'appui (et non au relâchement) : si un autre champ était en cours de saisie, sa validation redessine la fiche et le clic serait perdu
+function choisirSexe(e){
+  const b = e.target.closest && e.target.closest('[data-sexe]'); if(!b || e.button) return;
+  if(e.type==='click' && e.detail) return;   // clic de souris ou toucher : déjà traité à l'appui ; ici, seulement le clavier
+  const id = b.dataset.cand, v = b.dataset.sexe, c = data.candidats.find(x=>x.id===id); if(!c || !canEditCand(c)) return;
+  if(e.type==='mousedown') e.preventDefault();
+  c.sexe = c.sexe===v ? '' : v;   // un second appui sur le même bouton efface le choix
+  if(e.type==='mousedown' && document.activeElement && document.activeElement!==document.body) document.activeElement.blur();   // enregistre le champ en cours
+  const y = window.scrollY; save(); render(); window.scrollTo(0,y); toast('Enregistré');
+  if(e.type==='click') document.querySelector(`[data-sexe="${v}"]`)?.focus();
+}
+document.addEventListener('mousedown', choisirSexe);
+document.addEventListener('click', choisirSexe);
 const NOTE_CRIT = [
   ['composition','1.1 Composition',4],
   ['improvisation','1.2 Improvisation',2],
@@ -2443,7 +2462,7 @@ function candFiche(cands, etabs){
     <div class="cand-champs">
       ${champ('Nom','nom',txt('nom'))}${champ('Prénom','prenom',txt('prenom'))}
       ${champ('Lycée','etabId',liste('etabId',etabs.map(e=>[e.id,e.nom])))}
-      <div class="cand-duo">${champ('Ordre','ordre',`<input type="number" min="1" ${da('ordre')} value="${esc(c.ordre)}">`)}${champ('F / G','sexe',liste('sexe',[['F','F'],['G','G']]))}</div>
+      <div class="cand-duo">${champ('Ordre','ordre',`<input type="number" min="1" ${da('ordre')} value="${esc(c.ordre)}">`)}${ed?`<div class="cand-champ"><span>Fille / Garçon</span>${btnsSexe(c)}</div>`:`<div class="cand-champ"><span>Fille / Garçon</span><b>${c.sexe==='F'?'Fille':c.sexe==='G'?'Garçon':'–'}</b></div>`}</div>
       ${champ('Dominante','dominante',txt('dominante','Texte libre'))}
       ${champ('Style choisi pour la composition','style',liste('style',STYLES.map(x=>[x,x])))}
       ${champ('Œuvre musicale choisie','oeuvre',txt('oeuvre'),'large')}
