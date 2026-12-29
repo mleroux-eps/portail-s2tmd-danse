@@ -1553,6 +1553,22 @@ function etabCand(e){ return (+e.candidats||0)+(+e.individuels||0); }
 function siteCand(s){ const l=siteEtabs(s).filter(e=>etabCand(e)); return l.length ? l.reduce((t,e)=>t+etabCand(e),0) : ''; }
 function candTexte(e){ return val(e.candidats)+(e.candidats===''||e.candidats==null ? '' : ' candidat(s)')+(+e.individuels ? ` + ${esc(e.individuels)} individuel(s)` : ''); }
 
+// Dates à coller dans l'application « Sujets S2TMD » : sites, jours et nombre de candidats, rien d'autre
+function datesPourSujets(){
+  const manque = [];
+  const sites = data.sites.map(x=>{
+    const pl = planSite(x), jours = pl.days.map(d=>[d.date, d.items.length]);
+    if(jours.length) jours[jours.length-1][1] += pl.overflow.length;
+    const utiles = jours.filter(j=>j[1]>0);
+    if(!utiles.length) manque.push(x.nom);
+    return {nom:x.nom, academie:x.academie, jours:utiles};
+  });
+  return {texte: JSON.stringify({app:'s2tmd-dates', sites}), n:sites.length, manque};
+}
+function copierTexte(txt){
+  const secours = ()=>{ const t=document.createElement('textarea'); t.value=txt; t.style.cssText='position:fixed;opacity:0'; document.body.appendChild(t); t.select(); const ok=document.execCommand('copy'); t.remove(); return ok; };
+  return navigator.clipboard ? navigator.clipboard.writeText(txt).then(()=>true, secours) : Promise.resolve(secours());
+}
 function siteById(id){ return data.sites.find(x=>x.id===id); }
 function addDays(iso,n){ const d=dateObj(iso); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
 function siteDates(s){
@@ -1959,7 +1975,7 @@ function siteCard(s){
 }
 function vSites(){
   const sorted = [...data.sites].sort((a,b)=>(a.debut||'').localeCompare(b.debut||''));
-  return topbar('Épreuves de pratique chorégraphique', addBtn('sites','Ajouter un site')) +
+  return topbar('Épreuves de pratique chorégraphique', (isEdit()?`<button class="btn" data-act="copierdates" title="Sites, dates et nombre de candidats, à coller dans l'application des sujets">📋 Copier les dates</button>`:'')+addBtn('sites','Ajouter un site')) +
    `<div class="grid g2">${sorted.map(siteCard).join('')}</div>
    <div class="section"><div class="section-head"><h2>Lycées proposant la S2TMD Danse</h2><div class="spacer"></div>${addBtn('etablissements','Ajouter un lycée')}</div>
    ${etabTable(false)}</div>`;
@@ -3141,6 +3157,12 @@ document.addEventListener('click', e=>{
   }
   if(act==='gristrefresh'){ gristReload().then(()=>toast('Données actualisées')); }
   if(act==='editme' && meId) openForm('personnes', meId, {label:'mes coordonnées', fields:['prenom','nom','etab','ville','discipline','tel']});
+  if(act==='copierdates'){
+    const d = datesPourSujets();
+    if(!d.n){ toast('Aucun site à copier.'); return; }
+    copierTexte(d.texte).then(ok=>toast(!ok ? 'La copie a été refusée par le navigateur.' : d.manque.length ? `Copié. Dates ou candidats manquants : ${d.manque.join(', ')}` : `Dates de ${d.n} site(s) copiées. Collez-les dans l'application des sujets.`, 6000));
+    return;
+  }
   if(act==='aclinstall'){
     if(!confirm("Installer toutes les règles d'accès du guide ?\n\nLes règles existantes sur les tables du portail seront remplacées.")) return;
     gristInstallRules().then(n=>{ alert(n+" règles installées.\n\nVérifiez maintenant dans Grist : Permissions avancées › Voir en tant que (un référent, un juré, un agent DEC)."); })
